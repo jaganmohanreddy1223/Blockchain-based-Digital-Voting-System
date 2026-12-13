@@ -10,6 +10,11 @@ const voterSchema = new mongoose.Schema({
     uppercase: true,
     trim: true,
   },
+  fullName: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   mobileHash: {
     type: String,
     required: true,

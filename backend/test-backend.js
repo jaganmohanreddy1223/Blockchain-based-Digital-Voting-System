@@ -93,7 +93,49 @@ async function runTests() {
     const cand1 = resultsJson.results.find(c => c.id === 1);
     console.log('[Test 11] On-chain / DB Vote Tally:', cand1 && cand1.dbVoteCount === 1 ? 'PASSED ✅ (Candidate 1 vote registered)' : 'FAILED ❌');
 
-    console.log('\n--- ALL 11 BACKEND TESTS COMPLETED SUCCESSFULLY ---');
+    // 11. Register New Voter
+    const newEpic = 'IND-99442211';
+    const regRes = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Aarav Kumar',
+        epic: newEpic,
+        aadhaarLast4: '4321',
+        constituency: 'Hyderabad',
+      }),
+    });
+    const regJson = await regRes.json();
+    console.log('[Test 12] Register New Voter:', regRes.status === 201 && regJson.success && regJson.voter.epic === newEpic ? 'PASSED ✅' : 'FAILED ❌', regJson.message);
+
+    // 12. Reject Duplicate Voter Registration
+    const dupRegRes = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Aarav Kumar',
+        epic: newEpic,
+        aadhaarLast4: '4321',
+        constituency: 'Hyderabad',
+      }),
+    });
+    console.log('[Test 13] Duplicate Registration Rejected:', dupRegRes.status === 409 ? 'PASSED ✅' : 'FAILED ❌');
+
+    // 13. Login and Vote as Newly Registered Voter
+    const regOtpRes = await fetch(`${baseUrl}/auth/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epic: newEpic, aadhaarLast4: '4321' }),
+    });
+    const regVerifyRes = await fetch(`${baseUrl}/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epic: newEpic, otp: '123456' }),
+    });
+    const regVerifyJson = await regVerifyRes.json();
+    console.log('[Test 14] Registered Voter Login & Constituency:', regOtpRes.status === 200 && regVerifyRes.status === 200 && regVerifyJson.voter.constituency === 'Hyderabad' ? 'PASSED ✅' : 'FAILED ❌');
+
+    console.log('\n--- ALL 14 BACKEND TESTS COMPLETED SUCCESSFULLY ---');
   } catch (err) {
     console.error('Test execution failed:', err);
   } finally {

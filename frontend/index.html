@@ -702,15 +702,17 @@
   <nav class="main-nav">
     <div class="nav-inner">
       <ul class="nav-links">
-        <li><button class="nav-btn active" data-view="view-home" id="navHome">Home</button></li>
-        <li><button class="nav-btn" data-view="view-dates" id="navDates">Important Dates</button></li>
-        <li><button class="nav-btn" data-view="view-candidates" id="navCandidates">Candidate List</button></li>
-        <li><button class="nav-btn" data-view="view-how" id="navHow">How It Works</button></li>
+        <li id="navHomeItem"><button class="nav-btn active" data-view="view-home" id="navHome">Home</button></li>
+        <li id="navDashboardItem" class="hidden"><button class="nav-btn" data-view="view-dashboard" id="navDashboard">Voter Dashboard</button></li>
+        <li id="navDatesItem"><button class="nav-btn" data-view="view-dates" id="navDates">Important Dates</button></li>
+        <li id="navCandidatesItem"><button class="nav-btn" data-view="view-candidates" id="navCandidates">Candidate List</button></li>
+        <li id="navHowItem"><button class="nav-btn" data-view="view-how" id="navHow">How It Works</button></li>
         <!-- Highlighted post-login button -->
         <li><button class="nav-btn terminal-highlight hidden" data-view="view-terminal" id="navTerminal">EVM Voting Terminal</button></li>
       </ul>
 
       <div class="auth-btn-badge">
+        <button id="navRegisterBtn" class="btn-login-nav" style="background: #ffffff; color: var(--eci-navy);" onclick="navigateTo('view-register')">Register</button>
         <button id="navLoginBtn" class="btn-login-nav" onclick="navigateTo('view-login')">Voter Login</button>
         <div id="voterBadge" class="hidden" style="display: flex; align-items: center; gap: 8px;">
           <span style="color: #fff; font-size: 0.8rem; font-family: monospace;" id="electorIdBadge">EPIC: ACTIVE</span>
@@ -735,6 +737,7 @@
         </p>
         <div class="hero-actions">
           <button class="btn-hero-primary" onclick="navigateTo('view-login')" id="btnHeroVote">Verify & Cast Vote Now</button>
+          <button class="btn-hero-secondary" onclick="navigateTo('view-register')" id="btnHeroRegister">Register as Voter</button>
           <button class="btn-hero-secondary" onclick="navigateTo('view-candidates')" id="btnHeroCandidates">Candidate Nominations</button>
           <button class="btn-hero-secondary" onclick="navigateTo('view-dates')" id="btnHeroSchedule">View Election Schedule</button>
         </div>
@@ -763,6 +766,54 @@
           <p class="text-muted" style="font-size: 0.85rem; margin-top: 4px;" id="pillar3Desc">
             Smart contract consensus automatically rejects any duplicate ballot attempt from a registered address.
           </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 1B: AUTHENTICATED VOTER DASHBOARD (POST-LOGIN)
+         ======================================================== -->
+    <section id="view-dashboard" class="view-panel">
+      <div class="hero-banner">
+        <h2 id="dashHeading">Welcome to Your Voter Dashboard</h2>
+        <p id="dashSub">
+          Your identity is verified and whitelisted on the smart contract. Review your elector status and proceed to the EVM terminal to cast your ballot.
+        </p>
+        <div class="hero-actions">
+          <button class="btn-hero-primary" onclick="navigateTo('view-terminal')" id="btnDashTerminal">Open EVM Voting Terminal</button>
+        </div>
+      </div>
+
+      <h3 class="section-title" id="dashSectionTitle">Elector Account &amp; Smart Contract Status</h3>
+      <div class="grid-3">
+        <div class="card">
+          <div style="font-size: 2rem; margin-bottom: 8px;">🪪</div>
+          <h4 id="dashCard1Title">Elector Profile</h4>
+          <div style="font-size: 0.85rem; margin-top: 8px; line-height: 1.7;">
+            <div><strong id="dashLblName">Name:</strong> <span id="dashVoterName">Verified Elector</span></div>
+            <div><strong id="dashLblEpic">EPIC ID:</strong> <span id="dashVoterEpic" style="font-family: monospace;">-</span></div>
+            <div><strong id="dashLblConstituency">Constituency:</strong> <span id="dashVoterConstituency">-</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size: 2rem; margin-bottom: 8px;">🔐</div>
+          <h4 id="dashCard2Title">Blockchain Whitelist</h4>
+          <div style="font-size: 0.85rem; margin-top: 8px; line-height: 1.7;">
+            <div><strong id="dashLblWhitelist">Eligibility:</strong> <span id="dashWhitelistBadge" style="color: #16a34a; font-weight: 700;">WHITELISTED</span></div>
+            <div style="word-break: break-all;"><strong id="dashLblWallet">Voter Address:</strong> <span id="dashVoterAddress" style="font-family: monospace; font-size: 0.78rem;">-</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size: 2rem; margin-bottom: 8px;">🗳️</div>
+          <h4 id="dashCard3Title">Ballot &amp; Audit Status</h4>
+          <div style="font-size: 0.85rem; margin-top: 8px; line-height: 1.7;">
+            <div><strong id="dashLblBallotState">Status:</strong> <span id="dashBallotStatus" style="color: #0369a1; font-weight: 700;">Pending — Ready to Vote</span></div>
+            <div id="dashReceiptRow" class="hidden" style="word-break: break-all; margin-top: 4px;">
+              <strong id="dashLblTx">Tx Hash:</strong> <span id="dashTxHash" style="font-family: monospace; font-size: 0.75rem;">-</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -919,6 +970,62 @@
               <input type="text" id="loginOtpInput" class="form-control" placeholder="123456" maxlength="6" style="letter-spacing: 5px; font-weight: 800; text-align: center; font-size: 1.2rem;" />
             </div>
             <button class="btn-submit" style="background: var(--india-green);" onclick="verifyAndProceedToTerminal()" id="btnVerifyOtp">Verify & Launch EVM Terminal</button>
+          </div>
+
+          <div style="margin-top: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">
+            <span id="loginNoAccount">New voter?</span>
+            <a href="javascript:void(0)" onclick="navigateTo('view-register')" id="loginGoRegister" style="color: var(--eci-blue); font-weight: 700; text-decoration: none;">Register here</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 5B: VOTER REGISTRATION & WHITELISTING
+         ======================================================== -->
+    <section id="view-register" class="view-panel">
+      <div class="login-container">
+        <div class="login-header-strip">
+          <h3 id="regTitle">New Elector Registration Portal</h3>
+          <p style="font-size: 0.8rem; opacity: 0.85;" id="regSub">Register your EPIC ID to receive an anonymous blockchain voting address.</p>
+        </div>
+
+        <div class="login-body">
+          <form id="registerForm" onsubmit="registerVoter(event)">
+            <div class="form-group">
+              <label for="regNameInput" id="lblRegName">Full Name (As per Electoral Roll)</label>
+              <input type="text" id="regNameInput" class="form-control" placeholder="e.g. Aarav Kumar" required />
+            </div>
+            <div class="form-group">
+              <label for="regEpicInput" id="lblRegEpic">National Voter ID (EPIC Number)</label>
+              <input type="text" id="regEpicInput" class="form-control" placeholder="e.g. IND-99442211" required />
+            </div>
+            <div class="form-group">
+              <label for="regAadhaarInput" id="lblRegAadhaar">Registered Mobile / Aadhaar Last 4 Digits</label>
+              <input type="text" id="regAadhaarInput" class="form-control" placeholder="e.g. 9876543210 or 1234" maxlength="14" required />
+            </div>
+            <div class="form-group">
+              <label for="regConstituencySelect" id="lblRegConstituency">Parliamentary Constituency / City</label>
+              <select id="regConstituencySelect" class="form-control" required>
+                <option value="New Delhi">New Delhi (NCT of Delhi)</option>
+                <option value="Hyderabad">Hyderabad (Telangana)</option>
+                <option value="Mumbai South">Mumbai South (Maharashtra)</option>
+                <option value="Bengaluru Central">Bengaluru Central (Karnataka)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-submit" style="background: var(--india-green);" id="btnRegisterSubmit">Register &amp; Whitelist Voter</button>
+          </form>
+
+          <div id="regSuccessBox" class="hidden" style="margin-top: 1.2rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 12px; font-size: 0.85rem; color: #065f46;">
+            <div style="font-weight: 800; margin-bottom: 6px;" id="regSuccessHeading">Registration &amp; Whitelisting Confirmed</div>
+            <div><strong id="regSuccessEpicLbl">EPIC ID:</strong> <span id="regSuccessEpic" style="font-family: monospace;">-</span></div>
+            <div style="word-break: break-all; margin-top: 4px;"><strong id="regSuccessAddrLbl">Blockchain Address:</strong> <span id="regSuccessAddr" style="font-family: monospace; font-size: 0.78rem;">-</span></div>
+            <button type="button" class="btn-submit" style="margin-top: 10px;" onclick="proceedToLoginFromRegister()" id="btnProceedLogin">Proceed to Voter Login</button>
+          </div>
+
+          <div style="margin-top: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">
+            <span id="regHaveAccount">Already registered?</span>
+            <a href="javascript:void(0)" onclick="navigateTo('view-login')" id="regGoLogin" style="color: var(--eci-blue); font-weight: 700; text-decoration: none;">Login here</a>
           </div>
         </div>
       </div>
@@ -1107,15 +1214,18 @@
         brandEn: "ELECTION COMMISSION OF INDIA",
         brandSub: "National Portal for Digital Electronic Voting System",
         navHome: "Home",
+        navDashboard: "Voter Dashboard",
         navDates: "Important Dates",
         navCandidates: "Candidate List",
         navHow: "How It Works",
         navTerminal: "EVM Voting Terminal",
+        navRegister: "Register",
         navLogin: "Voter Login",
         navLogout: "Logout",
         heroHead: "Next-Gen Blockchain Electronic Voting System",
         heroSub: "Empowering democratic integrity through cryptographic consensus, zero-tamper ledgers, and voter-verifiable digital confirmations.",
         btnHeroVote: "Verify & Cast Vote Now",
+        btnHeroRegister: "Register as Voter",
         btnHeroCandidates: "Candidate Nominations",
         btnHeroSchedule: "View Election Schedule",
         homePillarsTitle: "Key Pillars of Electoral Integrity",
@@ -1125,6 +1235,17 @@
         pillar2Desc: "Displays a 7-second digital confirmation showing candidate selection along with the immutable blockchain transaction hash.",
         pillar3Title: "Zero Double-Voting Guard",
         pillar3Desc: "Smart contract consensus automatically rejects any duplicate ballot attempt from a registered address.",
+        dashHeading: "Welcome to Your Voter Dashboard",
+        dashSub: "Your identity is verified and whitelisted on the smart contract. Review your elector status and proceed to the EVM terminal to cast your ballot.",
+        btnDashTerminal: "Open EVM Voting Terminal",
+        btnDashCandidates: "View Candidates",
+        btnDashDates: "Election Schedule",
+        dashSectionTitle: "Elector Account & Smart Contract Status",
+        dashCard1Title: "Elector Profile",
+        dashCard2Title: "Blockchain Whitelist",
+        dashCard3Title: "Ballot & Audit Status",
+        dashPendingText: "Pending — Ready to Vote",
+        dashCastText: "Ballot Cast & Sealed",
         datesSectionTitle: "General Parliamentary Election Important Dates 2026",
         datesSectionSub: "Official notifications, scrutiny windows, polling hours, and on-chain vote tabulation dates.",
         thPhase: "Electoral Phase",
@@ -1163,6 +1284,21 @@
         btnSendOtp: "Send 6-Digit OTP",
         lblOtp: "Enter SMS OTP (For Demo: 123456)",
         btnVerifyOtp: "Verify & Launch EVM Terminal",
+        loginNoAccount: "New voter?",
+        loginGoRegister: "Register here",
+        regTitle: "New Elector Registration Portal",
+        regSub: "Register your EPIC ID to receive an anonymous blockchain voting address.",
+        lblRegName: "Full Name (As per Electoral Roll)",
+        lblRegEpic: "National Voter ID (EPIC Number)",
+        lblRegAadhaar: "Registered Mobile / Aadhaar Last 4 Digits",
+        lblRegConstituency: "Parliamentary Constituency / City",
+        btnRegisterSubmit: "Register & Whitelist Voter",
+        regSuccessHeading: "Registration & Whitelisting Confirmed",
+        regSuccessEpicLbl: "EPIC ID:",
+        regSuccessAddrLbl: "Blockchain Address:",
+        btnProceedLogin: "Proceed to Voter Login",
+        regHaveAccount: "Already registered?",
+        regGoLogin: "Login here",
         termActiveTitle: "POLLING TERMINAL ACTIVE",
         termActiveSub: "Elector Whitelist Confirmed on Smart Contract. You are authorized to cast 1 ballot.",
         termEligibleBadge: "ELIGIBLE",
@@ -1189,15 +1325,18 @@
         brandEn: "ELECTION COMMISSION OF INDIA",
         brandSub: "డిజిటల్ ఎలక్ట్రానిక్ ఓటింగ్ విధానం జాతీయ పోర్టల్",
         navHome: "హోమ్",
+        navDashboard: "ఓటరు డ్యాష్‌బోర్డ్",
         navDates: "ముఖ్యమైన తేదీలు",
         navCandidates: "అభ్యర్థుల జాబితా",
         navHow: "ఇది ఎలా పనిచేస్తుంది",
         navTerminal: "ఈవీఎం ఓటింగ్ టెర్మినల్",
+        navRegister: "నమోదు",
         navLogin: "ఓటరు లాగిన్",
         navLogout: "లాగౌట్",
         heroHead: "తదుపరి తరం బ్లాక్‌చెయిన్ ఎలక్ట్రానిక్ ఓటింగ్ విధానం",
         heroSub: "ఈవీఎం బ్లాక్‌చెయిన్ సాంకేతికత ద్వారా సురక్షితమైన, పారదర్శకమైన మరియు ధృవీకరించదగిన డిజిటల్ ప్రజాస్వామ్య వ్యవస్థ.",
         btnHeroVote: "ధృవీకరించి ఓటు వేయండి",
+        btnHeroRegister: "ఓటరుగా నమోదు చేసుకోండి",
         btnHeroCandidates: "అభ్యర్థుల నామినేషన్లు",
         btnHeroSchedule: "ఎన్నికల షెడ్యూల్ చూడండి",
         homePillarsTitle: "ఎన్నికల సమగ్రత యొక్క ముఖ్య స్తంభాలు",
@@ -1207,6 +1346,17 @@
         pillar2Desc: "ఓటు వేసిన తర్వాత 7 సెకన్ల పాటు అభ్యర్థి వివరాలు మరియు బ్లాక్‌చెయిన్ లావాదేవీ హ్యాష్‌తో కూడిన రసీదు కనిపిస్తుంది.",
         pillar3Title: "డబుల్ ఓటింగ్ నిరోధం",
         pillar3Desc: "ఒకసారి ఓటు వేసిన చిరునామా నుండి వచ్చే రెండవ లావాదేవీని స్మార్ట్ కాంట్రాక్ట్ ప్రోటోకాల్ వెంటనే తిరస్కరిస్తుంది.",
+        dashHeading: "మీ ఓటరు డ్యాష్‌బోర్డ్‌కు స్వాగతం",
+        dashSub: "మీ గుర్తింపు స్మార్ట్ కాంట్రాక్ట్‌లో ధృవీకరించబడింది. మీ వివరాలను పరిశీలించి ఓటు వేయడానికి ఈవీఎం టెర్మినల్‌కు వెళ్లండి.",
+        btnDashTerminal: "ఈవీఎం ఓటింగ్ టెర్మినల్ తెరవండి",
+        btnDashCandidates: "అభ్యర్థులను చూడండి",
+        btnDashDates: "ఎన్నికల షెడ్యూల్",
+        dashSectionTitle: "ఓటరు ఖాతా & స్మార్ట్ కాంట్రాక్ట్ స్థితి",
+        dashCard1Title: "ఓటరు ప్రొఫైల్",
+        dashCard2Title: "బ్లాక్‌చెయిన్ వైట్‌లిస్ట్",
+        dashCard3Title: "బ్యాలెట్ & ఆడిట్ స్థితి",
+        dashPendingText: "పెండింగ్ — ఓటు వేయడానికి సిద్ధం",
+        dashCastText: "ఓటు నమోదు చేయబడింది",
         datesSectionTitle: "సార్వత్రిక ఎన్నికల ముఖ్యమైన తేదీలు 2026",
         datesSectionSub: "గెజిట్ నోటిఫికేషన్లు, నామినేషన్ల పరిశీలన, పోలింగ్ సమయాలు మరియు ఫలితాల తేదీల వివరాలు.",
         thPhase: "ఎన్నికల దశ",
@@ -1245,6 +1395,21 @@
         btnSendOtp: "6-అంకెల OTP పంపండి",
         lblOtp: "SMS OTP నమోదు చేయండి (పరీక్షకు: 123456)",
         btnVerifyOtp: "ధృవీకరించి ఈవీఎం తెరవండి",
+        loginNoAccount: "కొత్త ఓటరా?",
+        loginGoRegister: "ఇక్కడ నమోదు చేయండి",
+        regTitle: "కొత్త ఓటరు నమోదు పోర్టల్",
+        regSub: "అనామక బ్లాక్‌చెయిన్ ఓటింగ్ చిరునామాను పొందడానికి మీ EPIC ఐడీని నమోదు చేయండి.",
+        lblRegName: "పూర్తి పేరు (ఓటరు జాబితా ప్రకారం)",
+        lblRegEpic: "జాతీయ ఓటరు ఐడీ (EPIC నంబర్)",
+        lblRegAadhaar: "రిజిస్టర్డ్ మొబైల్ / ఆధార్ చివరి 4 అంకెలు",
+        lblRegConstituency: "పార్లమెంటరీ నియోజకవర్గం / నగరం",
+        btnRegisterSubmit: "నమోదు చేసి వైట్‌లిస్ట్ చేయండి",
+        regSuccessHeading: "నమోదు & వైట్‌లిస్టింగ్ నిర్ధారించబడింది",
+        regSuccessEpicLbl: "EPIC ఐడీ:",
+        regSuccessAddrLbl: "బ్లాక్‌చెయిన్ చిరునామా:",
+        btnProceedLogin: "ఓటరు లాగిన్‌కు వెళ్లండి",
+        regHaveAccount: "ఇప్పటికే నమోదు చేసుకున్నారా?",
+        regGoLogin: "ఇక్కడ లాగిన్ అవ్వండి",
         termActiveTitle: "పోలింగ్ టెర్మినల్ సక్రియంగా ఉంది",
         termActiveSub: "స్మార్ట్ కాంట్రాక్ట్‌లో మీ ఓటరు అనుమతి ధృవీకరించబడింది. మీరు 1 ఓటు వేయడానికి అర్హులు.",
         termEligibleBadge: "అర్హత ఉంది",
@@ -1271,15 +1436,18 @@
         brandEn: "ELECTION COMMISSION OF INDIA",
         brandSub: "डिजिटल इलेक्ट्रॉनिक वोटिंग सिस्टम राष्ट्रीय पोर्टल",
         navHome: "मुख्य पृष्ठ",
+        navDashboard: "मतदाता डैशबोर्ड",
         navDates: "महत्वपूर्ण तिथियां",
         navCandidates: "उम्मीदवार सूची",
         navHow: "यह कैसे कार्य करता है",
         navTerminal: "ईवीएम मतदान टर्मिनल",
+        navRegister: "पंजीकरण",
         navLogin: "मतदाता लॉगिन",
         navLogout: "लॉग आउट",
         heroHead: "अगली पीढ़ी का ब्लॉकचेन इलेक्ट्रॉनिक वोटिंग सिस्टम",
         heroSub: "ईवीएम ब्लॉकचेन तकनीक के माध्यम से सुरक्षित, पारदर्शी और सत्यापित डिजिटल मतदान प्रणाली।",
         btnHeroVote: "सत्यापित करें और वोट दें",
+        btnHeroRegister: "मतदाता के रूप में पंजीकरण करें",
         btnHeroCandidates: "उम्मीदवार नामांकन",
         btnHeroSchedule: "चुनाव कार्यक्रम देखें",
         homePillarsTitle: "चुनावी निष्पक्षता के मुख्य स्तंभ",
@@ -1289,6 +1457,17 @@
         pillar2Desc: "वोट डालने के बाद 7 सेकंड तक उम्मीदवार और ब्लॉकचेन ट्रांजेक्शन हैश वाली रसीद दिखती है।",
         pillar3Title: "दोहरे मतदान पर रोक",
         pillar3Desc: "एक बार वोट डालने के बाद उसी पते से दोबारा वोट डालने का प्रयास तुरंत खारिज हो जाता है।",
+        dashHeading: "आपके मतदाता डैशबोर्ड में स्वागत है",
+        dashSub: "आपकी पहचान सत्यापित और स्मार्ट अनुबंध पर श्वेतसूचीबद्ध है। अपनी पात्रता देखें और मतदान के लिए ईवीएम टर्मिनल खोलें।",
+        btnDashTerminal: "ईवीएम मतदान टर्मिनल खोलें",
+        btnDashCandidates: "उम्मीदवार देखें",
+        btnDashDates: "चुनाव कार्यक्रम",
+        dashSectionTitle: "मतदाता खाता एवं स्मार्ट अनुबंध स्थिति",
+        dashCard1Title: "मतदाता प्रोफ़ाइल",
+        dashCard2Title: "ब्लॉकचेन श्वेतसूची",
+        dashCard3Title: "मतपत्र एवं ऑडिट स्थिति",
+        dashPendingText: "लंबित — मतदान के लिए तैयार",
+        dashCastText: "मतदान दर्ज एवं सील हो गया",
         datesSectionTitle: "संसदीय आम चुनाव 2026 की महत्वपूर्ण तिथियां",
         datesSectionSub: "आधिकारिक अधिसूचना, नामांकन जांच, मतदान समय और परिणाम गणना का विवरण।",
         thPhase: "चुनाव चरण",
@@ -1327,6 +1506,21 @@
         btnSendOtp: "6-अंकों का ओटीपी भेजें",
         lblOtp: "एसएमएस ओटीपी दर्ज करें (परीक्षण के लिए: 123456)",
         btnVerifyOtp: "सत्यापित करें और ईवीएम खोलें",
+        loginNoAccount: "नए मतदाता?",
+        loginGoRegister: "यहाँ पंजीकरण करें",
+        regTitle: "नया मतदाता पंजीकरण पोर्टल",
+        regSub: "गुमनाम ब्लॉकचेन मतदान पता प्राप्त करने के लिए अपना ईपीआईसी नंबर पंजीकृत करें।",
+        lblRegName: "पूरा नाम (मतदाता सूची के अनुसार)",
+        lblRegEpic: "राष्ट्रीय मतदाता पहचान पत्र (EPIC) नंबर",
+        lblRegAadhaar: "पंजीकृत मोबाइल / आधार के अंतिम 4 अंक",
+        lblRegConstituency: "संसदीय निर्वाचन क्षेत्र / शहर",
+        btnRegisterSubmit: "पंजीकरण और श्वेतसूची करें",
+        regSuccessHeading: "पंजीकरण और श्वेतसूचीकरण की पुष्टि हुई",
+        regSuccessEpicLbl: "EPIC आईडी:",
+        regSuccessAddrLbl: "ब्लॉकचेन पता:",
+        btnProceedLogin: "मतदाता लॉगिन पर जाएं",
+        regHaveAccount: "पहले से पंजीकृत हैं?",
+        regGoLogin: "यहाँ लॉगिन करें",
         termActiveTitle: "मतदान टर्मिनल सक्रिय है",
         termActiveSub: "स्मार्ट अनुबंध पर मतदाता पात्रता सत्यापित। आप 1 वोट डालने के पात्र हैं।",
         termEligibleBadge: "पात्र",
@@ -1353,15 +1547,18 @@
         brandEn: "ELECTION COMMISSION OF INDIA",
         brandSub: "டிஜிட்டல் மின்னணு வாக்குப்பதிவு முறை தேசிய தளம்",
         navHome: "முகப்பு",
+        navDashboard: "வாக்காளர் முகப்பு",
         navDates: "முக்கிய தேதிகள்",
         navCandidates: "வேட்பாளர் பட்டியல்",
         navHow: "இது எவ்வாறு இயங்குகிறது",
         navTerminal: "ஈவிஎம் வாக்குப்பதிவு மையம்",
+        navRegister: "பதிவு",
         navLogin: "வாக்காளர் உள்நுழைவு",
         navLogout: "வெளியேறு",
         heroHead: "அடுத்த தலைமுறை பிளாக்செயின் மின்னணு வாக்குப்பதிவு முறை",
         heroSub: "பாதுகாப்பான மற்றும் வெளிப்படையான முறையில் பிளாக்செயின் தொழில்நுட்பத்தில் ஜனநாயக வாக்குப்பதிவு.",
         btnHeroVote: "சரிபார்த்து வாக்களிக்கவும்",
+        btnHeroRegister: "வாக்காளராக பதிவு செய்யவும்",
         btnHeroCandidates: "வேட்பாளர் விவரங்கள்",
         btnHeroSchedule: "தேர்தல் அட்டவணை",
         homePillarsTitle: "தேர்தல் நேர்மையின் முக்கிய தூண்கள்",
@@ -1371,6 +1568,17 @@
         pillar2Desc: "வாக்களித்தவுடன் வேட்பாளர் மற்றும் பிளாக்செயின் கையொப்பத்துடன் 7 வினாடிகள் டிஜிட்டல் ரசீது தோன்றும்.",
         pillar3Title: "இரட்டை வாக்கு தடுப்பு",
         pillar3Desc: "ஒரு முறை வாக்களித்த முகவரியிலிருந்து மீண்டும் வாக்களிக்க முடியாது.",
+        dashHeading: "உங்கள் வாக்காளர் முகப்பிற்கு நல்வரவு",
+        dashSub: "உங்கள் அடையாளம் சரிபார்க்கப்பட்டு ஸ்மார்ட் ஒப்பந்தத்தில் அனுமதிக்கப்பட்டுள்ளது. வாக்களிக்க ஈவிஎம் மையத்தைத் திறக்கவும்.",
+        btnDashTerminal: "ஈவிஎம் வாக்குப்பதிவு மையத்தைத் திறக்கவும்",
+        btnDashCandidates: "வேட்பாளர்களைக் காண்க",
+        btnDashDates: "தேர்தல் அட்டவணை",
+        dashSectionTitle: "வாக்காளர் கணக்கு & ஸ்மார்ட் ஒப்பந்த நிலை",
+        dashCard1Title: "வாக்காளர் சுயவிவரம்",
+        dashCard2Title: "பிளாக்செயின் அனுமதி",
+        dashCard3Title: "வாக்குச்சீட்டு & தணிக்கை நிலை",
+        dashPendingText: "நிலுவையில் — வாக்களிக்க தயார்",
+        dashCastText: "வாக்கு பதிவு செய்யப்பட்டது",
         datesSectionTitle: "பொதுத் தேர்தல் முக்கிய தேதிகள் 2026",
         datesSectionSub: "அரசிதழ் அறிவிப்பு, வேட்புமனு பரிசீலனை, வாக்குப்பதிவு நேரம் மற்றும் முடிவுகள் அறிவிப்பு.",
         thPhase: "தேர்தல் கட்டம்",
@@ -1409,6 +1617,21 @@
         btnSendOtp: "6-இலக்க OTP அனுப்பவும்",
         lblOtp: "SMS OTP உள்ளிடவும் (பரிசோதனைக்கு: 123456)",
         btnVerifyOtp: "சரிபார்த்து ஈவிஎம் திறக்கவும்",
+        loginNoAccount: "புதிய வாக்காளரா?",
+        loginGoRegister: "இங்கே பதிவு செய்யவும்",
+        regTitle: "புதிய வாக்காளர் பதிவு தளம்",
+        regSub: "மறைமுக பிளாக்செயின் வாக்குப்பதிவு முகவரியைப் பெற உங்கள் EPIC எண்ணைப் பதிவு செய்யவும்.",
+        lblRegName: "முழுப் பெயர் (வாக்காளர் பட்டியலின்படி)",
+        lblRegEpic: "தேசிய வாக்காளர் அடையாள அட்டை (EPIC) எண்",
+        lblRegAadhaar: "பதிவு செய்யப்பட்ட மொபைல் / ஆதார் கடைசி 4 இலக்கங்கள்",
+        lblRegConstituency: "நாடாளுமன்றத் தொகுதி / நகரம்",
+        btnRegisterSubmit: "பதிவு செய்து அனுமதி பெறவும்",
+        regSuccessHeading: "பதிவு மற்றும் அனுமதி உறுதி செய்யப்பட்டது",
+        regSuccessEpicLbl: "EPIC ஐடி:",
+        regSuccessAddrLbl: "பிளாக்செயின் முகவரி:",
+        btnProceedLogin: "வாக்காளர் உள்நுழைவுக்குச் செல்லவும்",
+        regHaveAccount: "ஏற்கனவே பதிவு செய்துள்ளீர்களா?",
+        regGoLogin: "இங்கே உள்நுழையவும்",
         termActiveTitle: "வாக்குப்பதிவு மையம் செயல்படுகிறது",
         termActiveSub: "நீங்கள் 1 வாக்கு செலுத்த தகுதியுடையவர் என சரிபார்க்கப்பட்டது.",
         termEligibleBadge: "தகுதியுடையவர்",
@@ -1440,9 +1663,14 @@
       : 'http://localhost:5000/api/v1';
 
     let currentAuthToken = sessionStorage.getItem('voting_jwt_token') || null;
+    let isVoterLoggedIn = false;
 
     // View Navigation Handler
     function navigateTo(viewId) {
+      if (isVoterLoggedIn && viewId !== "view-dashboard" && viewId !== "view-terminal") {
+        viewId = "view-dashboard";
+      }
+
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
       document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
 
@@ -1474,10 +1702,12 @@
       if (document.getElementById("brandTitleEn")) document.getElementById("brandTitleEn").innerText = t.brandEn;
       document.getElementById("brandSubtitle").innerText = t.brandSub;
       document.getElementById("navHome").innerText = t.navHome;
+      if (document.getElementById("navDashboard")) document.getElementById("navDashboard").innerText = t.navDashboard;
       document.getElementById("navDates").innerText = t.navDates;
       document.getElementById("navCandidates").innerText = t.navCandidates;
       document.getElementById("navHow").innerText = t.navHow;
       document.getElementById("navTerminal").innerText = t.navTerminal;
+      if (document.getElementById("navRegisterBtn")) document.getElementById("navRegisterBtn").innerText = t.navRegister;
       document.getElementById("navLoginBtn").innerText = t.navLogin;
       document.getElementById("btnLogout").innerText = t.navLogout;
 
@@ -1485,6 +1715,7 @@
       document.getElementById("heroHeading").innerText = t.heroHead;
       document.getElementById("heroSub").innerText = t.heroSub;
       document.getElementById("btnHeroVote").innerText = t.btnHeroVote;
+      if (document.getElementById("btnHeroRegister")) document.getElementById("btnHeroRegister").innerText = t.btnHeroRegister;
       document.getElementById("btnHeroCandidates").innerText = t.btnHeroCandidates;
       document.getElementById("btnHeroSchedule").innerText = t.btnHeroSchedule;
 
@@ -1496,6 +1727,20 @@
       document.getElementById("pillar2Desc").innerText = t.pillar2Desc;
       document.getElementById("pillar3Title").innerText = t.pillar3Title;
       document.getElementById("pillar3Desc").innerText = t.pillar3Desc;
+
+      // Voter Dashboard
+      if (document.getElementById("dashHeading")) document.getElementById("dashHeading").innerText = t.dashHeading;
+      if (document.getElementById("dashSub")) document.getElementById("dashSub").innerText = t.dashSub;
+      if (document.getElementById("btnDashTerminal")) document.getElementById("btnDashTerminal").innerText = t.btnDashTerminal;
+      if (document.getElementById("btnDashCandidates")) document.getElementById("btnDashCandidates").innerText = t.btnDashCandidates;
+      if (document.getElementById("btnDashDates")) document.getElementById("btnDashDates").innerText = t.btnDashDates;
+      if (document.getElementById("dashSectionTitle")) document.getElementById("dashSectionTitle").innerText = t.dashSectionTitle;
+      if (document.getElementById("dashCard1Title")) document.getElementById("dashCard1Title").innerText = t.dashCard1Title;
+      if (document.getElementById("dashCard2Title")) document.getElementById("dashCard2Title").innerText = t.dashCard2Title;
+      if (document.getElementById("dashCard3Title")) document.getElementById("dashCard3Title").innerText = t.dashCard3Title;
+      if (document.getElementById("dashBallotStatus")) {
+        document.getElementById("dashBallotStatus").innerText = hasCastVote ? t.dashCastText : t.dashPendingText;
+      }
 
       // Important Dates
       document.getElementById("datesSectionTitle").innerText = t.datesSectionTitle;
@@ -1541,6 +1786,23 @@
       document.getElementById("btnSendOtp").innerText = t.btnSendOtp;
       document.getElementById("lblOtp").innerText = t.lblOtp;
       document.getElementById("btnVerifyOtp").innerText = t.btnVerifyOtp;
+      if (document.getElementById("loginNoAccount")) document.getElementById("loginNoAccount").innerText = t.loginNoAccount;
+      if (document.getElementById("loginGoRegister")) document.getElementById("loginGoRegister").innerText = t.loginGoRegister;
+
+      // Register
+      if (document.getElementById("regTitle")) document.getElementById("regTitle").innerText = t.regTitle;
+      if (document.getElementById("regSub")) document.getElementById("regSub").innerText = t.regSub;
+      if (document.getElementById("lblRegName")) document.getElementById("lblRegName").innerText = t.lblRegName;
+      if (document.getElementById("lblRegEpic")) document.getElementById("lblRegEpic").innerText = t.lblRegEpic;
+      if (document.getElementById("lblRegAadhaar")) document.getElementById("lblRegAadhaar").innerText = t.lblRegAadhaar;
+      if (document.getElementById("lblRegConstituency")) document.getElementById("lblRegConstituency").innerText = t.lblRegConstituency;
+      if (document.getElementById("btnRegisterSubmit")) document.getElementById("btnRegisterSubmit").innerText = t.btnRegisterSubmit;
+      if (document.getElementById("regSuccessHeading")) document.getElementById("regSuccessHeading").innerText = t.regSuccessHeading;
+      if (document.getElementById("regSuccessEpicLbl")) document.getElementById("regSuccessEpicLbl").innerText = t.regSuccessEpicLbl;
+      if (document.getElementById("regSuccessAddrLbl")) document.getElementById("regSuccessAddrLbl").innerText = t.regSuccessAddrLbl;
+      if (document.getElementById("btnProceedLogin")) document.getElementById("btnProceedLogin").innerText = t.btnProceedLogin;
+      if (document.getElementById("regHaveAccount")) document.getElementById("regHaveAccount").innerText = t.regHaveAccount;
+      if (document.getElementById("regGoLogin")) document.getElementById("regGoLogin").innerText = t.regGoLogin;
 
       // Terminal
       document.getElementById("termActiveTitle").innerText = t.termActiveTitle;
@@ -1610,6 +1872,75 @@
       });
     }
 
+    // Registration Flow (Integrated with Backend API)
+    let lastRegisteredEpic = "";
+    let lastRegisteredAadhaar = "";
+
+    async function registerVoter(event) {
+      event.preventDefault();
+
+      const fullName = document.getElementById("regNameInput").value.trim();
+      const epic = document.getElementById("regEpicInput").value.trim().toUpperCase();
+      const aadhaarLast4 = document.getElementById("regAadhaarInput").value.trim();
+      const constituency = document.getElementById("regConstituencySelect").value;
+
+      if (!fullName || !epic || !aadhaarLast4) {
+        return alert("Please fill in all required registration fields.");
+      }
+
+      const submitBtn = document.getElementById("btnRegisterSubmit");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Registering & Whitelisting...";
+      }
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fullName, epic, aadhaarLast4, constituency }),
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          return alert(result.message || "Registration failed.");
+        }
+
+        lastRegisteredEpic = result.voter.epic;
+        lastRegisteredAadhaar = aadhaarLast4;
+        document.getElementById("regSuccessEpic").innerText = result.voter.epic;
+        document.getElementById("regSuccessAddr").innerText = result.voter.voterAddress;
+        document.getElementById("regSuccessBox").classList.remove("hidden");
+        document.getElementById("registerForm").reset();
+      } catch (err) {
+        console.warn("Backend offline, fallback registration:", err);
+        lastRegisteredEpic = epic;
+        lastRegisteredAadhaar = aadhaarLast4;
+        const fallbackAddr = "0x" + Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+        document.getElementById("regSuccessEpic").innerText = epic;
+        document.getElementById("regSuccessAddr").innerText = fallbackAddr;
+        document.getElementById("regSuccessBox").classList.remove("hidden");
+        document.getElementById("registerForm").reset();
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          const t = dict[currentLang] || dict.en;
+          submitBtn.innerText = t.btnRegisterSubmit;
+        }
+      }
+    }
+
+    function proceedToLoginFromRegister() {
+      if (lastRegisteredEpic) {
+        document.getElementById("loginEpicInput").value = lastRegisteredEpic;
+      }
+      if (lastRegisteredAadhaar) {
+        document.getElementById("loginAadhaarInput").value = lastRegisteredAadhaar;
+      }
+      document.getElementById("regSuccessBox").classList.add("hidden");
+      navigateTo("view-login");
+    }
+
     // Login Flow (Integrated with Backend API)
     async function requestOtp() {
       const epicInput = document.getElementById("loginEpicInput");
@@ -1655,6 +1986,53 @@
       }
     }
 
+    function updateVoterDashboard(voterData, txHash = null) {
+      const t = dict[currentLang] || dict.en;
+      if (voterData) {
+        document.getElementById("dashVoterName").innerText = voterData.fullName || "Verified Elector";
+        document.getElementById("dashVoterEpic").innerText = (voterData.epic || currentElectorEpic || "-").toUpperCase();
+        document.getElementById("dashVoterConstituency").innerText = voterData.constituency || "New Delhi";
+        document.getElementById("dashVoterAddress").innerText = voterData.voterAddress || "0xWhitelisted";
+      }
+
+      const statusEl = document.getElementById("dashBallotStatus");
+      if (statusEl) {
+        statusEl.innerText = hasCastVote ? t.dashCastText : t.dashPendingText;
+        statusEl.style.color = hasCastVote ? "#16a34a" : "#0369a1";
+      }
+
+      if (txHash) {
+        document.getElementById("dashTxHash").innerText = txHash;
+        document.getElementById("dashReceiptRow").classList.remove("hidden");
+      }
+    }
+
+    function completeVoterLogin(voterData) {
+      isVoterLoggedIn = true;
+      hasCastVote = Boolean(voterData && voterData.hasVoted);
+      document.querySelectorAll(".evm-btn").forEach(b => { b.disabled = hasCastVote; });
+
+      // Vanish Home, Important Dates, Candidate List, How It Works, and auth actions; showcase Voter Dashboard
+      ["navHomeItem", "navDatesItem", "navCandidatesItem", "navHowItem"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      });
+      const homeView = document.getElementById("view-home");
+      if (homeView) homeView.classList.add("hidden");
+
+      const navDashItem = document.getElementById("navDashboardItem");
+      if (navDashItem) navDashItem.classList.remove("hidden");
+      if (document.getElementById("navRegisterBtn")) document.getElementById("navRegisterBtn").classList.add("hidden");
+      document.getElementById("navLoginBtn").classList.add("hidden");
+      document.getElementById("voterBadge").classList.remove("hidden");
+      document.getElementById("electorIdBadge").innerText = `EPIC: ${currentElectorEpic.toUpperCase()}`;
+      document.getElementById("navTerminal").classList.remove("hidden");
+
+      updateVoterDashboard(voterData);
+      alert("Voter Identity Verified & Whitelisted on Smart Contract! Opening your Voter Dashboard...");
+      navigateTo("view-dashboard");
+    }
+
     async function verifyAndProceedToTerminal() {
       const otpInput = document.getElementById("loginOtpInput");
       const otp = otpInput.value.trim();
@@ -1677,30 +2055,20 @@
         if (result.success) {
           currentAuthToken = result.token;
           sessionStorage.setItem("voting_jwt_token", currentAuthToken);
-
-          if (result.voter && result.voter.hasVoted) {
-            hasCastVote = true;
-          }
-
-          document.getElementById("navLoginBtn").classList.add("hidden");
-          document.getElementById("voterBadge").classList.remove("hidden");
-          document.getElementById("electorIdBadge").innerText = `EPIC: ${currentElectorEpic.toUpperCase()}`;
-          document.getElementById("navTerminal").classList.remove("hidden");
-
-          alert("Voter Identity Verified & Whitelisted on Smart Contract! Opening EVM Terminal...");
-          navigateTo("view-terminal");
+          completeVoterLogin(result.voter || { epic: currentElectorEpic, hasVoted: false });
         } else {
           alert(result.message || "OTP verification failed.");
         }
       } catch (err) {
         console.warn("Backend offline, fallback verification:", err);
         if (otp === "123456") {
-          document.getElementById("navLoginBtn").classList.add("hidden");
-          document.getElementById("voterBadge").classList.remove("hidden");
-          document.getElementById("electorIdBadge").innerText = `EPIC: ${currentElectorEpic.toUpperCase()}`;
-          document.getElementById("navTerminal").classList.remove("hidden");
-          alert("Voter Identity Verified & Whitelisted on Smart Contract! Opening EVM Terminal...");
-          navigateTo("view-terminal");
+          completeVoterLogin({
+            epic: currentElectorEpic,
+            fullName: "Verified Elector",
+            constituency: "New Delhi",
+            voterAddress: "0xDemoWhitelistedAddress",
+            hasVoted: false,
+          });
         } else {
           alert("Invalid OTP. Please enter 123456 for the test environment.");
         }
@@ -1713,10 +2081,26 @@
     }
 
     function handleLogout() {
+      isVoterLoggedIn = false;
       currentElectorEpic = null;
       currentAuthToken = null;
+      hasCastVote = false;
       sessionStorage.removeItem("voting_jwt_token");
+      document.querySelectorAll(".evm-btn").forEach(b => { b.disabled = false; });
 
+      ["navHomeItem", "navDatesItem", "navCandidatesItem", "navHowItem"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("hidden");
+      });
+      const homeView = document.getElementById("view-home");
+      if (homeView) homeView.classList.remove("hidden");
+
+      const navDashItem = document.getElementById("navDashboardItem");
+      if (navDashItem) navDashItem.classList.add("hidden");
+      document.getElementById("dashReceiptRow").classList.add("hidden");
+      document.getElementById("dashTxHash").innerText = "-";
+
+      if (document.getElementById("navRegisterBtn")) document.getElementById("navRegisterBtn").classList.remove("hidden");
       document.getElementById("navLoginBtn").classList.remove("hidden");
       document.getElementById("voterBadge").classList.add("hidden");
       document.getElementById("navTerminal").classList.add("hidden");
@@ -1791,6 +2175,7 @@
           if (led) led.classList.remove("glow-red");
           hasCastVote = true;
           evmButtons.forEach(b => b.disabled = true);
+          updateVoterDashboard(null, txHash);
           alert(`Ballot securely recorded! Digital receipt verified and sealed on blockchain.\nTransaction: ${txHash}${blockNumber ? `\nBlock: #${blockNumber}` : ''}`);
         }
       }, 1000);

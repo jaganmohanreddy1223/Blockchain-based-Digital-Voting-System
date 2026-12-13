@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { ethers } = require('ethers');
 const { VoterRepository } = require('../models/Voter');
@@ -5,6 +6,55 @@ const OtpService = require('../services/otpService');
 const ContractService = require('../services/contractService');
 
 const authController = {
+  /**
+   * Register a new elector, generate an anonymous EVM address, and whitelist it.
+   * POST /api/v1/auth/register
+   */
+  register: async (req, res, next) => {
+    try {
+      const { fullName, epic, aadhaarLast4, constituency } = req.body;
+      const cleanEpic = epic.toUpperCase().trim();
+
+      const existing = await VoterRepository.findByEpic(cleanEpic);
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: `Elector with EPIC ${cleanEpic} is already registered. Please proceed to Voter Login.`,
+        });
+      }
+
+      const anonymousWallet = ethers.Wallet.createRandom();
+      const mobileHash = crypto.createHash('sha256').update(aadhaarLast4).digest('hex');
+
+      const voter = await VoterRepository.createOrUpdate({
+        epic: cleanEpic,
+        fullName,
+        mobileHash,
+        voterAddress: anonymousWallet.address,
+        isWhitelisted: true,
+        hasVoted: false,
+        constituency,
+      });
+
+      await ContractService.whitelistVoter(voter.voterAddress);
+
+      return res.status(201).json({
+        success: true,
+        message: 'Voter registered successfully and whitelisted on smart contract.',
+        voter: {
+          epic: voter.epic,
+          fullName: voter.fullName,
+          constituency: voter.constituency,
+          voterAddress: voter.voterAddress,
+          isWhitelisted: true,
+          hasVoted: false,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
   /**
    * Request OTP for an EPIC voter identifier.
    * POST /api/v1/auth/request-otp
@@ -91,6 +141,7 @@ const authController = {
         token,
         voter: {
           epic: voter.epic,
+          fullName: voter.fullName || '',
           voterAddress: voter.voterAddress,
           constituency: voter.constituency,
           isWhitelisted: true,
@@ -116,6 +167,7 @@ const authController = {
         success: true,
         voter: {
           epic,
+          fullName: voter ? (voter.fullName || '') : '',
           voterAddress,
           constituency: voter ? voter.constituency : 'New Delhi',
           hasVotedDb: voter ? voter.hasVoted : false,

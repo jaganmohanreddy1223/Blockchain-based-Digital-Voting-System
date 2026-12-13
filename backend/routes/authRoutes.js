@@ -4,6 +4,9 @@ const authController = require('../controllers/authController');
 const authMiddleware = require('../middleware/authMiddleware');
 const validateMiddleware = require('../middleware/validateMiddleware');
 
+// Register Voter
+router.post('/register', validateMiddleware.validateRegister, authController.register);
+
 // Request OTP
 router.post('/request-otp', validateMiddleware.validateEpicRequest, authController.requestOtp);
 
