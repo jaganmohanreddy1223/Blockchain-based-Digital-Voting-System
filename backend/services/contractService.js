@@ -1,149 +1,348 @@
 const { ethers } = require('ethers');
-const { getBallotContract, getIsLiveBlockchain, getRelayerWallet } = require('../config/blockchain');
+const {
+  getReadContract,
+  getWriteContract,
+  getProvider,
+  getIsLiveBlockchain,
+  getNetworkInfo,
+} = require('../config/blockchain');
+const cryptoService = require('./cryptoService');
 
-// In-Memory simulated EVM state for local/test mode
-let simulatedBlockNumber = 19482001;
-const simulatedWhitelisted = new Set();
-const simulatedHasVoted = new Set();
-const simulatedVoteCounts = new Map([
-  [1, 0],
-  [2, 0],
-  [3, 0],
-  [4, 0],
-  [5, 0],
-  [6, 0],
-  [7, 0],
-  [8, 0],
-  [9, 0],
-  [10, 0],
-]);
+const STATUS_NAMES = ['Created', 'Active', 'Closed', 'Tallied'];
+
+class BlockchainUnavailableError extends Error {
+  constructor(message = 'Blockchain node or deployed DigitalBallot contract is unavailable. Start Hardhat node and deploy the contract first.') {
+    super(message);
+    this.name = 'BlockchainUnavailableError';
+    this.statusCode = 503;
+  }
+}
+
+function requireReadContract() {
+  const c = getReadContract();
+  if (!getIsLiveBlockchain() || !c) {
+    throw new BlockchainUnavailableError();
+  }
+  return c;
+}
+
+function requireWriteContract() {
+  const c = getWriteContract();
+  if (!getIsLiveBlockchain() || !c) {
+    throw new BlockchainUnavailableError(
+      'Backend authority signer not configured. Set RPC_URL, CONTRACT_ADDRESS, and RELAYER_PRIVATE_KEY in backend/.env, or submit this transaction directly via MetaMask.'
+    );
+  }
+  return c;
+}
+
+function formatElection(e, effectiveStatus = null) {
+  const statusIdx = effectiveStatus !== null ? Number(effectiveStatus) : Number(e.status);
+  return {
+    id: Number(e.id),
+    title: e.title,
+    electionRecordHash: e.electionRecordHash,
+    publicKeyPem: e.publicKeyPem,
+    publicKeyHash: e.publicKeyHash,
+    startTime: Number(e.startTime),
+    endTime: Number(e.endTime),
+    statusCode: statusIdx,
+    status: STATUS_NAMES[statusIdx] || 'Unknown',
+    rawStatus: STATUS_NAMES[Number(e.status)] || 'Unknown',
+    acceptedBallots: Number(e.acceptedBallots),
+    createdBy: e.createdBy,
+    createdAt: Number(e.createdAt),
+  };
+}
 
 const ContractService = {
-  /**
-   * Whitelist a voter address.
-   */
-  whitelistVoter: async (voterAddress) => {
-    if (getIsLiveBlockchain()) {
-      const contract = getBallotContract();
-      const tx = await contract.whitelistVoter(voterAddress);
-      await tx.wait();
-      return { success: true, txHash: tx.hash };
-    }
+  BlockchainUnavailableError,
+  STATUS_NAMES,
 
-    // Local cryptographic simulation
-    simulatedWhitelisted.add(voterAddress.toLowerCase());
-    return { success: true, whitelisted: true };
+  getNetworkInfo: async () => {
+    const info = getNetworkInfo();
+    if (getIsLiveBlockchain() && getProvider()) {
+      try {
+        const blockNumber = await getProvider().getBlockNumber();
+        return { ...info, blockNumber };
+      } catch (err) {
+        return { ...info, error: err.message };
+      }
+    }
+    return info;
   },
 
-  /**
-   * Query voter status on-chain or locally.
-   */
-  getVoterStatus: async (voterAddress) => {
-    const addr = voterAddress.toLowerCase();
-    if (getIsLiveBlockchain()) {
-      const contract = getBallotContract();
-      const [whitelisted, voted] = await contract.getVoterStatus(voterAddress);
-      return { isWhitelisted: whitelisted, hasVoted: voted };
-    }
+  isReady: () => getIsLiveBlockchain(),
+  hasWriteSigner: () => Boolean(getWriteContract()),
 
+  getElectionCount: async () => {
+    const c = requireReadContract();
+    return Number(await c.getElectionCount());
+  },
+
+  getElection: async (electionId) => {
+    const c = requireReadContract();
+    const [e, effective] = await Promise.all([
+      c.getElection(Number(electionId)),
+      c.getEffectiveStatus(Number(electionId)),
+    ]);
+    return formatElection(e, effective);
+  },
+
+  getAllElections: async () => {
+    const c = requireReadContract();
+    const count = Number(await c.getElectionCount());
+    const list = [];
+    for (let id = 1; id <= count; id++) {
+      const [e, effective] = await Promise.all([
+        c.getElection(id),
+        c.getEffectiveStatus(id),
+      ]);
+      list.push(formatElection(e, effective));
+    }
+    return list;
+  },
+
+  getCandidates: async (electionId) => {
+    const c = requireReadContract();
+    const rows = await c.getCandidates(Number(electionId));
+    return rows.map((row) => ({
+      id: Number(row.id),
+      name: row.name,
+      party: row.party,
+      symbol: row.symbol,
+      metadataHash: row.metadataHash,
+      exists: Boolean(row.exists),
+    }));
+  },
+
+  getVoterStatus: async (electionId, voterWallet) => {
+    const c = requireReadContract();
+    if (!voterWallet || !ethers.isAddress(voterWallet)) {
+      return { eligible: false, voted: false, commitment: ethers.ZeroHash };
+    }
+    const [eligible, voted, commitment] = await c.getVoterStatus(Number(electionId), voterWallet);
     return {
-      isWhitelisted: simulatedWhitelisted.has(addr),
-      hasVoted: simulatedHasVoted.has(addr),
+      eligible: Boolean(eligible),
+      voted: Boolean(voted),
+      commitment,
     };
   },
 
-  /**
-   * Cast ballot for a candidate using voter's authorized address.
-   */
-  castVote: async (voterAddress, candidateId) => {
-    const addr = voterAddress.toLowerCase();
-    const cId = Number(candidateId);
-
-    if (getIsLiveBlockchain()) {
-      const contract = getBallotContract();
-      
-      // Ensure whitelisted on contract
-      const isW = await contract.isWhitelisted(voterAddress);
-      if (!isW) {
-        const wlTx = await contract.whitelistVoter(voterAddress);
-        await wlTx.wait();
-      }
-
-      // Check double vote guard on contract
-      const alreadyVoted = await contract.hasVoted(voterAddress);
-      if (alreadyVoted) {
-        throw new Error('Double voting prohibited: ballot already recorded on blockchain contract.');
-      }
-
-      const tx = await contract.castVote(cId);
-      const receipt = await tx.wait();
-
-      return {
-        txHash: tx.hash,
-        blockNumber: receipt.blockNumber,
-        timestamp: Math.floor(Date.now() / 1000),
-        isLiveNetwork: true,
-      };
-    }
-
-    // Local cryptographic consensus simulation using real ethers.keccak256
-    if (!simulatedWhitelisted.has(addr)) {
-      simulatedWhitelisted.add(addr); // Auto-whitelist for verified authenticated sessions
-    }
-
-    if (simulatedHasVoted.has(addr)) {
-      throw new Error('Double voting prohibited: ballot already recorded for this authorized address.');
-    }
-
-    // Advance simulated block
-    simulatedBlockNumber += 1;
-    const currentTimestamp = Math.floor(Date.now() / 1000);
-
-    // Cryptographic EVM transaction hash computed using ethers.keccak256
-    const abiCoder = ethers.AbiCoder.defaultAbiCoder();
-    const encodedPayload = abiCoder.encode(
-      ['address', 'uint256', 'uint256', 'uint256'],
-      [addr, cId, simulatedBlockNumber, currentTimestamp]
+  createElection: async ({ title, publicKeyPem, publicKeyHash, startTime, endTime }) => {
+    const c = requireWriteContract();
+    const nextId = Number(await c.nextElectionId());
+    const recordHash = cryptoService.computeElectionRecordHash({
+      electionId: nextId,
+      title,
+      startTime: Number(startTime),
+      endTime: Number(endTime),
+      publicKeyHash,
+    });
+    const tx = await c.createElection(
+      title,
+      recordHash,
+      publicKeyPem,
+      publicKeyHash,
+      Number(startTime),
+      Number(endTime)
     );
-    const txHash = ethers.keccak256(encodedPayload);
-
-    // Record immutable state transition
-    simulatedHasVoted.add(addr);
-    const currentTally = simulatedVoteCounts.get(cId) || 0;
-    simulatedVoteCounts.set(cId, currentTally + 1);
-
+    const receipt = await tx.wait();
     return {
-      txHash,
-      blockNumber: simulatedBlockNumber,
-      timestamp: currentTimestamp,
-      isLiveNetwork: false,
+      electionId: nextId,
+      electionRecordHash: recordHash,
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
     };
   },
 
-  /**
-   * Get vote count for a candidate.
-   */
-  getVoteCount: async (candidateId) => {
-    const cId = Number(candidateId);
-    if (getIsLiveBlockchain()) {
-      const contract = getBallotContract();
-      const count = await contract.getVoteCount(cId);
-      return Number(count);
-    }
-    return simulatedVoteCounts.get(cId) || 0;
+  updateElectionConfig: async ({ electionId, title, startTime, endTime, publicKeyHash }) => {
+    const c = requireWriteContract();
+    const recordHash = cryptoService.computeElectionRecordHash({
+      electionId: Number(electionId),
+      title,
+      startTime: Number(startTime),
+      endTime: Number(endTime),
+      publicKeyHash,
+    });
+    const tx = await c.updateElectionConfig(
+      Number(electionId),
+      title,
+      recordHash,
+      Number(startTime),
+      Number(endTime)
+    );
+    const receipt = await tx.wait();
+    return {
+      electionRecordHash: recordHash,
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
+    };
   },
 
-  /**
-   * Get all vote tallies.
-   */
-  getAllVoteCounts: async () => {
-    const counts = {};
-    for (const [id, count] of simulatedVoteCounts.entries()) {
-      counts[id] = count;
+  addCandidate: async ({ electionId, candidateId, name, party, symbol, city = '' }) => {
+    const c = requireWriteContract();
+    const metadataHash = cryptoService.computeCandidateMetadataHash({ name, party, symbol, city });
+    const tx = await c.addCandidate(
+      Number(electionId),
+      Number(candidateId),
+      name,
+      party,
+      symbol,
+      metadataHash
+    );
+    const receipt = await tx.wait();
+    return {
+      metadataHash,
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
+    };
+  },
+
+  updateCandidate: async ({ electionId, candidateId, name, party, symbol, city = '' }) => {
+    const c = requireWriteContract();
+    const metadataHash = cryptoService.computeCandidateMetadataHash({ name, party, symbol, city });
+    const tx = await c.updateCandidate(
+      Number(electionId),
+      Number(candidateId),
+      name,
+      party,
+      symbol,
+      metadataHash
+    );
+    const receipt = await tx.wait();
+    return {
+      metadataHash,
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
+    };
+  },
+
+  removeCandidate: async ({ electionId, candidateId }) => {
+    const c = requireWriteContract();
+    const tx = await c.removeCandidate(Number(electionId), Number(candidateId));
+    const receipt = await tx.wait();
+    return {
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
+    };
+  },
+
+  startElection: async (electionId) => {
+    const c = requireWriteContract();
+    const tx = await c.startElection(Number(electionId));
+    const receipt = await tx.wait();
+    return { txHash: tx.hash, blockNumber: receipt.blockNumber };
+  },
+
+  closeElection: async (electionId) => {
+    const c = requireWriteContract();
+    const tx = await c.closeElection(Number(electionId));
+    const receipt = await tx.wait();
+    return { txHash: tx.hash, blockNumber: receipt.blockNumber };
+  },
+
+  registerVoterCommitment: async (electionId, commitment, voterWallet) => {
+    const c = requireWriteContract();
+    const tx = await c.registerVoterCommitment(Number(electionId), commitment, voterWallet);
+    const receipt = await tx.wait();
+    return { txHash: tx.hash, blockNumber: receipt.blockNumber };
+  },
+
+  revokeVoterCommitment: async (electionId, commitment, voterWallet) => {
+    const c = requireWriteContract();
+    const tx = await c.revokeVoterCommitment(Number(electionId), commitment, voterWallet);
+    const receipt = await tx.wait();
+    return { txHash: tx.hash, blockNumber: receipt.blockNumber };
+  },
+
+  getBallotCount: async (electionId) => {
+    const c = requireReadContract();
+    return Number(await c.getBallotCount(Number(electionId)));
+  },
+
+  getEncryptedBallots: async (electionId) => {
+    const c = requireReadContract();
+    const eId = Number(electionId);
+    const count = Number(await c.getBallotCount(eId));
+    const ballots = [];
+    for (let i = 0; i < count; i++) {
+      const b = await c.getEncryptedBallot(eId, i);
+      const envelope = {
+        electionId: Number(b.electionId),
+        ciphertextBase64: b.encryptedBallot,
+        ivBase64: b.iv,
+        authTagBase64: b.authTag,
+        wrappedKeyBase64: b.wrappedAesKey,
+        clientNonce: b.clientNonce,
+      };
+      const recomputedHash = cryptoService.computeBallotIntegrityHash(envelope);
+      const integrityValid = recomputedHash.toLowerCase() === b.ballotIntegrityHash.toLowerCase();
+      ballots.push({
+        ballotIndex: Number(b.ballotIndex),
+        electionId: Number(b.electionId),
+        encryptedBallot: b.encryptedBallot,
+        iv: b.iv,
+        authTag: b.authTag,
+        wrappedAesKey: b.wrappedAesKey,
+        ballotIntegrityHash: b.ballotIntegrityHash,
+        recomputedIntegrityHash: recomputedHash,
+        integrityValid,
+        clientNonce: b.clientNonce,
+        submittedAt: Number(b.submittedAt),
+      });
     }
-    return counts;
+    return ballots;
+  },
+
+  verifyTransactionOnChain: async (txHash) => {
+    const provider = getProvider();
+    if (!getIsLiveBlockchain() || !provider) {
+      throw new BlockchainUnavailableError();
+    }
+    const receipt = await provider.getTransactionReceipt(txHash);
+    if (!receipt) return null;
+    return {
+      txHash: receipt.hash,
+      blockNumber: receipt.blockNumber,
+      status: receipt.status === 1 ? 'confirmed' : 'failed',
+      gasUsed: receipt.gasUsed ? receipt.gasUsed.toString() : null,
+      to: receipt.to,
+    };
+  },
+
+  getPublishedResults: async (electionId) => {
+    const c = requireReadContract();
+    const r = await c.getPublishedResults(Number(electionId));
+    if (!r.isPublished) {
+      return { isPublished: false };
+    }
+    return {
+      isPublished: true,
+      candidateIds: r.candidateIds.map(Number),
+      voteCounts: r.voteCounts.map(Number),
+      totalAcceptedBallots: Number(r.totalAcceptedBallots),
+      totalValidBallots: Number(r.totalValidBallots),
+      totalRejectedBallots: Number(r.totalRejectedBallots),
+      resultsRecordHash: r.resultsRecordHash,
+      publishedBy: r.publishedBy,
+      publishedAt: Number(r.publishedAt),
+    };
+  },
+
+  publishResults: async ({ electionId, candidateIds, voteCounts, totalValidBallots, totalRejectedBallots, resultsRecordHash }) => {
+    const c = requireWriteContract();
+    const tx = await c.publishResults(
+      Number(electionId),
+      candidateIds.map(Number),
+      voteCounts.map(Number),
+      Number(totalValidBallots),
+      Number(totalRejectedBallots),
+      resultsRecordHash
+    );
+    const receipt = await tx.wait();
+    return { txHash: tx.hash, blockNumber: receipt.blockNumber };
   },
 };
 
 module.exports = ContractService;
-

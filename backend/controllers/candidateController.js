@@ -7,10 +7,13 @@ const candidateController = {
    */
   getCandidates: async (req, res, next) => {
     try {
-      const { city } = req.query;
+      const { city, electionId } = req.query;
       const filter = {};
       if (city && city !== 'all') {
         filter.city = city;
+      }
+      if (electionId) {
+        filter.electionId = Number(electionId);
       }
 
       const candidates = await CandidateRepository.getAll(filter);

@@ -1,15 +1,23 @@
 const mongoose = require('mongoose');
 const { getIsConnected } = require('../config/db');
+const persistentStore = require('../config/persistentStore');
 
+/**
+ * Candidate Registry Model.
+ * Starts completely EMPTY — all candidates are added by the administrator.
+ * Persists to MongoDB when connected, otherwise atomically to persistentStore.
+ */
 const candidateSchema = new mongoose.Schema({
   id: { type: Number, required: true, unique: true },
-  name: { type: String, required: true },
-  party: { type: String, required: true },
-  symbol: { type: String, required: true },
-  city: { type: String, required: true },
-  education: { type: String, default: 'Graduate' },
-  affidavit: { type: String, default: 'Clean Record' },
+  electionId: { type: Number, default: 1 },
+  name: { type: String, required: true, trim: true },
+  party: { type: String, required: true, trim: true },
+  symbol: { type: String, required: true, trim: true },
+  city: { type: String, default: 'General', trim: true },
+  education: { type: String, default: '—', trim: true },
+  affidavit: { type: String, default: 'Verified', trim: true },
   votes: { type: Number, default: 0 },
+  createdAt: { type: Date, default: Date.now },
 });
 
 let MongooseCandidate = null;
@@ -19,66 +27,93 @@ try {
   MongooseCandidate = mongoose.models.Candidate;
 }
 
-// Initial candidate seed data (matches frontend candidate directory and EVM terminal)
-const initialCandidates = [
-  // EVM Terminal Ballot Candidates (New Delhi constituency)
-  { id: 1, name: 'ARUN SHARMA', party: 'National Progressive Alliance', symbol: '🐘', city: 'New Delhi', education: 'M.A. Economics', affidavit: 'Clean Record', votes: 0 },
-  { id: 2, name: 'PRIYA NAIR', party: 'United Democratic Coalition', symbol: '🌾', city: 'New Delhi', education: 'LL.B. Law', affidavit: 'Clean Record', votes: 0 },
-  { id: 3, name: 'RAJESH VERMA', party: "Democratic People's Front", symbol: '☀️', city: 'New Delhi', education: 'M.Sc Physics', affidavit: 'Clean Record', votes: 0 },
-  { id: 4, name: 'NONE OF THE ABOVE (NOTA)', party: 'Rule 49-O Option', symbol: '❌', city: 'New Delhi', education: 'N/A', affidavit: 'N/A', votes: 0 },
+const persistedCandidates = persistentStore.readCollection('candidates');
+const fallbackCandidates = new Map(
+  Object.entries(persistedCandidates).map(([k, v]) => [String(k), v])
+);
 
-  // Hyderabad
-  { id: 5, name: 'KAVITA REDDY', party: "People's Voice Party", symbol: '🪷', city: 'Hyderabad', education: 'B.Tech Computer Science', affidavit: 'Clean Record', votes: 0 },
-  { id: 6, name: 'MOHAMMED RAFIQ', party: 'National Secular Congress', symbol: '🚲', city: 'Hyderabad', education: 'M.Com', affidavit: 'Clean Record', votes: 0 },
+function saveFallbackCandidates() {
+  persistentStore.writeCollection('candidates', fallbackCandidates);
+}
 
-  // Mumbai South
-  { id: 7, name: 'DEVENDRA JOSHI', party: 'Western Forward Bloc', symbol: '🦁', city: 'Mumbai South', education: 'Chartered Accountant', affidavit: 'Clean Record', votes: 0 },
-  { id: 8, name: 'SNEHA DESHMUKH', party: 'Labour & Farmers Union', symbol: '🚜', city: 'Mumbai South', education: 'B.Sc Agriculture', affidavit: 'Clean Record', votes: 0 },
-
-  // Bengaluru Central
-  { id: 9, name: 'RAMESH KUMAR', party: 'Tech City Alliance', symbol: '⚡', city: 'Bengaluru Central', education: 'M.S. Software Systems', affidavit: 'Clean Record', votes: 0 },
-  { id: 10, name: 'ANANYA HEGDE', party: 'Citizens Welfare Party', symbol: '🌴', city: 'Bengaluru Central', education: 'Ph.D. Sociology', affidavit: 'Clean Record', votes: 0 },
-];
-
-const inMemoryCandidates = new Map(initialCandidates.map(c => [c.id, { ...c }]));
+function makeKey(electionId, candidateId) {
+  return `${Number(electionId || 1)}:${Number(candidateId)}`;
+}
 
 const CandidateRepository = {
   getAll: async (filter = {}) => {
     if (getIsConnected() && MongooseCandidate) {
-      return await MongooseCandidate.find(filter).sort({ id: 1 });
+      const query = {};
+      if (filter.city && filter.city !== 'all') query.city = new RegExp(`^${filter.city}$`, 'i');
+      if (filter.electionId) query.electionId = Number(filter.electionId);
+      return await MongooseCandidate.find(query).sort({ electionId: 1, id: 1 });
     }
-    let list = Array.from(inMemoryCandidates.values());
+    let list = Array.from(fallbackCandidates.values());
+    if (filter.electionId) {
+      list = list.filter((c) => Number(c.electionId || 1) === Number(filter.electionId));
+    }
     if (filter.city && filter.city !== 'all') {
-      list = list.filter(c => c.city.toLowerCase() === filter.city.toLowerCase());
+      list = list.filter((c) => (c.city || '').toLowerCase() === filter.city.toLowerCase());
     }
-    return list;
+    return list.sort((a, b) => (Number(a.electionId || 1) - Number(b.electionId || 1)) || (Number(a.id) - Number(b.id)));
   },
 
-  getById: async (id) => {
+  getById: async (id, electionId = 1) => {
     const numId = Number(id);
     if (getIsConnected() && MongooseCandidate) {
       return await MongooseCandidate.findOne({ id: numId });
     }
-    return inMemoryCandidates.get(numId) || null;
+    return fallbackCandidates.get(makeKey(electionId, numId)) || null;
   },
 
-  incrementVote: async (id) => {
-    const numId = Number(id);
+  createOrUpdate: async (data) => {
+    const electionId = Number(data.electionId || 1);
+    const id = Number(data.id || data.candidateId);
+    const record = {
+      id,
+      electionId,
+      name: String(data.name || '').trim(),
+      party: String(data.party || '').trim(),
+      symbol: String(data.symbol || '').trim(),
+      city: String(data.city || 'General').trim() || 'General',
+      education: String(data.education || '—').trim() || '—',
+      affidavit: String(data.affidavit || 'Verified').trim() || 'Verified',
+      votes: Number(data.votes || 0),
+      createdAt: data.createdAt || new Date().toISOString(),
+    };
+
     if (getIsConnected() && MongooseCandidate) {
       return await MongooseCandidate.findOneAndUpdate(
-        { id: numId },
-        { $inc: { votes: 1 } },
-        { new: true }
+        { id, electionId },
+        record,
+        { upsert: true, new: true }
       );
     }
-    const c = inMemoryCandidates.get(numId);
-    if (c) {
-      c.votes += 1;
-      inMemoryCandidates.set(numId, c);
+    fallbackCandidates.set(makeKey(electionId, id), record);
+    saveFallbackCandidates();
+    return record;
+  },
+
+  remove: async (electionId, candidateId) => {
+    const eId = Number(electionId || 1);
+    const cId = Number(candidateId);
+    if (getIsConnected() && MongooseCandidate) {
+      const deleted = await MongooseCandidate.findOneAndDelete({ id: cId, electionId: eId });
+      return Boolean(deleted);
     }
-    return c;
+    const deleted = fallbackCandidates.delete(makeKey(eId, cId));
+    if (deleted) saveFallbackCandidates();
+    return deleted;
+  },
+
+  clearAll: async () => {
+    if (getIsConnected() && MongooseCandidate) {
+      await MongooseCandidate.deleteMany({});
+      return;
+    }
+    fallbackCandidates.clear();
+    saveFallbackCandidates();
   },
 };
 
-module.exports = { MongooseCandidate, CandidateRepository, initialCandidates };
-
+module.exports = { MongooseCandidate, CandidateRepository, initialCandidates: [] };

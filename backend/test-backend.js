@@ -1,148 +1,293 @@
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { ethers } = require('ethers');
+
+const tmpStorePath = path.join(os.tmpdir(), `voting_test_store_${Date.now()}.json`);
+process.env.PERSISTENT_STORE_PATH = tmpStorePath;
+
 const app = require('./server');
-const http = require('http');
+const cryptoService = require('./services/cryptoService');
 
 let server;
-const PORT = 5001; // Test port to avoid conflict
+const PORT = 5002;
+
+function assert(cond, label, detail = '') {
+  if (!cond) throw new Error(`${label} FAILED ❌ ${detail}`);
+  console.log(`${label}: PASSED ✅`);
+}
 
 async function runTests() {
-  console.log('--- Starting Backend Verification Tests ---');
-
+  console.log('--- Starting Classroom Blockchain Voting Integration Tests ---');
+  if (typeof app.initServices === 'function') await app.initServices();
   server = app.listen(PORT);
   const baseUrl = `http://localhost:${PORT}/api/v1`;
 
   try {
-    // 1. Health check
+    // 1. Health check & metadata
     const healthRes = await fetch(`${baseUrl}/health`);
-    const healthJson = await healthRes.json();
-    console.log('[Test 1] Health Check:', healthRes.status === 200 && healthJson.status === 'online' ? 'PASSED ✅' : 'FAILED ❌', healthJson);
+    assert(healthRes.status === 200 && (await healthRes.json()).status === 'online', '[Test 1] Health Check');
 
-    // 2. Election Schedule
     const schedRes = await fetch(`${baseUrl}/elections/schedule`);
-    const schedJson = await schedRes.json();
-    console.log('[Test 2] Schedule Count:', schedJson.data.length === 4 ? 'PASSED ✅ (4 phases)' : 'FAILED ❌');
+    assert((await schedRes.json()).data.length === 4, '[Test 2] Election Schedule (4 phases)');
 
-    // 3. Candidates (All + Filtered)
     const candRes = await fetch(`${baseUrl}/candidates`);
     const candJson = await candRes.json();
-    console.log('[Test 3] Candidates Total:', candJson.count >= 10 ? `PASSED ✅ (${candJson.count} candidates)` : 'FAILED ❌');
+    assert(candRes.status === 200 && candJson.count === 0, '[Test 3] Candidate List Starts Empty (No Hardcoded Candidates)');
 
-    const hydRes = await fetch(`${baseUrl}/candidates?city=Hyderabad`);
-    const hydJson = await hydRes.json();
-    console.log('[Test 4] Hyderabad Candidates Filter:', hydJson.count === 2 ? 'PASSED ✅' : 'FAILED ❌');
-
-    // 4. Request OTP for demo voter
-    const epic = 'IND-89230491';
-    const otpRes = await fetch(`${baseUrl}/auth/request-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ epic, aadhaarLast4: '1234' }),
-    });
-    const otpJson = await otpRes.json();
-    console.log('[Test 5] Request OTP:', otpRes.status === 200 && otpJson.success ? 'PASSED ✅' : 'FAILED ❌', otpJson.message);
-
-    // 5. Verify OTP with demo OTP
-    const verifyRes = await fetch(`${baseUrl}/auth/verify-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ epic, otp: '123456' }),
-    });
-    const verifyJson = await verifyRes.json();
-    const token = verifyJson.token;
-    console.log('[Test 6] Verify OTP & Issue JWT:', verifyRes.status === 200 && token ? 'PASSED ✅' : 'FAILED ❌');
-
-    // 6. Check Auth Status with Token
-    const statusRes = await fetch(`${baseUrl}/auth/status`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const statusJson = await statusRes.json();
-    console.log('[Test 7] Authenticated Status:', statusRes.status === 200 && statusJson.voter.epic === epic ? 'PASSED ✅' : 'FAILED ❌');
-
-    // 7. Cast Vote
-    const voteRes = await fetch(`${baseUrl}/vote/cast`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ candidateId: 1 }),
-    });
-    const voteJson = await voteRes.json();
-    const txHash = voteJson.receipt ? voteJson.receipt.transactionHash : null;
-    console.log('[Test 8] Cast Vote:', voteRes.status === 200 && txHash ? `PASSED ✅ (Tx: ${txHash.slice(0, 16)}...)` : 'FAILED ❌', voteJson.message);
-
-    // 8. Prevent Double Voting
-    const doubleVoteRes = await fetch(`${baseUrl}/vote/cast`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ candidateId: 2 }),
-    });
-    const doubleVoteJson = await doubleVoteRes.json();
-    console.log('[Test 9] Double Voting Prevention Guard:', doubleVoteRes.status === 403 ? 'PASSED ✅ (Rejected as expected)' : 'FAILED ❌', doubleVoteJson.message);
-
-    // 9. Verify Digital Receipt by TxHash
-    const receiptRes = await fetch(`${baseUrl}/vote/verify/${txHash}`);
-    const receiptJson = await receiptRes.json();
-    console.log('[Test 10] Digital Receipt Ledger Verification:', receiptRes.status === 200 && receiptJson.verification.txHash === txHash ? 'PASSED ✅' : 'FAILED ❌');
-
-    // 10. Election Results
-    const resultsRes = await fetch(`${baseUrl}/vote/results`);
-    const resultsJson = await resultsRes.json();
-    const cand1 = resultsJson.results.find(c => c.id === 1);
-    console.log('[Test 11] On-chain / DB Vote Tally:', cand1 && cand1.dbVoteCount === 1 ? 'PASSED ✅ (Candidate 1 vote registered)' : 'FAILED ❌');
-
-    // 11. Register New Voter
-    const newEpic = 'IND-99442211';
+    // 2. Unique student -> AUTO-APPROVED immediately!
+    const uniqueWallet = ethers.Wallet.createRandom();
+    const studentId = 'CS2026-101';
     const regRes = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        fullName: 'Aarav Kumar',
-        epic: newEpic,
-        aadhaarLast4: '4321',
-        constituency: 'Hyderabad',
+        fullName: 'Aarav Sharma',
+        epic: studentId,
+        collegeName: 'ABC Engineering College',
+        department: 'CSE-A',
+        yearOfStudy: '4th Year',
+        email: 'aarav.sharma@abc.edu',
+        aadhaarLast4: 'pass1234',
+        walletAddress: uniqueWallet.address,
+        constituency: 'Classroom Election',
       }),
     });
     const regJson = await regRes.json();
-    console.log('[Test 12] Register New Voter:', regRes.status === 201 && regJson.success && regJson.voter.epic === newEpic ? 'PASSED ✅' : 'FAILED ❌', regJson.message);
+    assert(
+      regRes.status === 201 &&
+      regJson.autoApproved === true &&
+      regJson.voter.approvalStatus === 'approved' &&
+      regJson.voter.isWhitelisted === true &&
+      regJson.voter.approvedBy === 'auto_verify' &&
+      regJson.voter.duplicateFlags.length === 0 &&
+      !regJson.voter.credentialHash,
+      '[Test 4] Unique Student Auto-Approved Automatically (Salted SHA-256 Only)'
+    );
 
-    // 12. Reject Duplicate Voter Registration
-    const dupRegRes = await fetch(`${baseUrl}/auth/register`, {
+    // 3. Same Student ID -> still rejected (primary key uniqueness)
+    const dupIdRes = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        fullName: 'Aarav Kumar',
-        epic: newEpic,
-        aadhaarLast4: '4321',
-        constituency: 'Hyderabad',
+        fullName: 'Completely Different',
+        epic: studentId,
+        email: 'diff@abc.edu',
+        aadhaarLast4: 'pass1234',
       }),
     });
-    console.log('[Test 13] Duplicate Registration Rejected:', dupRegRes.status === 409 ? 'PASSED ✅' : 'FAILED ❌');
+    assert(dupIdRes.status === 409, '[Test 5] Reject Duplicate Student ID');
 
-    // 13. Login and Vote as Newly Registered Voter
-    const regOtpRes = await fetch(`${baseUrl}/auth/request-otp`, {
+    // 4. Duplicate FULL NAME (same college/dept ignored, fullName flagged) -> PENDING for Admin!
+    const dupNameId = 'CS2026-102';
+    const dupNameRes = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ epic: newEpic, aadhaarLast4: '4321' }),
+      body: JSON.stringify({
+        fullName: 'aarav sharma',
+        epic: dupNameId,
+        collegeName: 'ABC Engineering College',
+        department: 'CSE-A',
+        email: 'aarav2@abc.edu',
+        aadhaarLast4: 'pass1234',
+      }),
     });
-    const regVerifyRes = await fetch(`${baseUrl}/auth/verify-otp`, {
+    const dupNameJson = await dupNameRes.json();
+    assert(
+      dupNameRes.status === 201 &&
+      dupNameJson.autoApproved === false &&
+      dupNameJson.voter.approvalStatus === 'pending' &&
+      dupNameJson.duplicateFlags.some((f) => f.field === 'fullName' && f.matchedEpic === studentId),
+      '[Test 6] Duplicate Full Name Flagged as Pending for Admin Review'
+    );
+
+    // 5. Duplicate EMAIL -> PENDING for Admin!
+    const dupEmailId = 'CS2026-103';
+    const dupEmailRes = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ epic: newEpic, otp: '123456' }),
+      body: JSON.stringify({
+        fullName: 'Priya Verma',
+        epic: dupEmailId,
+        collegeName: 'ABC Engineering College',
+        department: 'CSE-A',
+        email: 'AARAV.SHARMA@ABC.EDU',
+        aadhaarLast4: 'pass1234',
+      }),
     });
-    const regVerifyJson = await regVerifyRes.json();
-    console.log('[Test 14] Registered Voter Login & Constituency:', regOtpRes.status === 200 && regVerifyRes.status === 200 && regVerifyJson.voter.constituency === 'Hyderabad' ? 'PASSED ✅' : 'FAILED ❌');
+    const dupEmailJson = await dupEmailRes.json();
+    assert(
+      dupEmailRes.status === 201 &&
+      dupEmailJson.autoApproved === false &&
+      dupEmailJson.voter.approvalStatus === 'pending' &&
+      dupEmailJson.duplicateFlags.some((f) => f.field === 'email' && f.matchedEpic === studentId),
+      '[Test 7] Duplicate Email Flagged as Pending for Admin Review'
+    );
 
-    console.log('\n--- ALL 14 BACKEND TESTS COMPLETED SUCCESSFULLY ---');
+    // 6. Duplicate WALLET -> PENDING for Admin!
+    const dupWalletId = 'CS2026-104';
+    const dupWalletRes = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Rohan Patel',
+        epic: dupWalletId,
+        collegeName: 'ABC Engineering College',
+        department: 'CSE-A',
+        email: 'rohan@abc.edu',
+        walletAddress: uniqueWallet.address,
+        aadhaarLast4: 'pass1234',
+      }),
+    });
+    const dupWalletJson = await dupWalletRes.json();
+    assert(
+      dupWalletRes.status === 201 &&
+      dupWalletJson.autoApproved === false &&
+      dupWalletJson.voter.approvalStatus === 'pending' &&
+      dupWalletJson.duplicateFlags.some((f) => f.field === 'walletAddress' && f.matchedEpic === studentId),
+      '[Test 8] Duplicate Wallet Flagged as Pending for Admin Review'
+    );
+
+    // 7. Second completely unique classmate sharing SAME college/department -> AUTO-APPROVED!
+    const classmateId = 'CS2026-105';
+    const classmateRes = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Sneha Reddy',
+        epic: classmateId,
+        collegeName: 'ABC Engineering College',
+        department: 'CSE-A',
+        yearOfStudy: '4th Year',
+        email: 'sneha.reddy@abc.edu',
+        aadhaarLast4: 'pass5678',
+      }),
+    });
+    const classmateJson = await classmateRes.json();
+    assert(
+      classmateRes.status === 201 && classmateJson.autoApproved === true && classmateJson.voter.approvalStatus === 'approved',
+      '[Test 9] Unique Classmate Sharing College/Dept Is Still Auto-Approved'
+    );
+
+    // 8. Persistent store wrote records to disk
+    assert(fs.existsSync(tmpStorePath), '[Test 10] Persistent Shared Store Written to Disk');
+
+    // 9. Flagged student blocked from OTP login until admin approves
+    const blockedOtpRes = await fetch(`${baseUrl}/auth/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epic: dupNameId, aadhaarLast4: 'pass1234' }),
+    });
+    assert(blockedOtpRes.status === 403, '[Test 11] Flagged Duplicate Student Blocked Until Admin Approves');
+
+    // 10. Auto-approved student can immediately request OTP & log in without admin action!
+    const autoOtpRes = await fetch(`${baseUrl}/auth/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epic: studentId, aadhaarLast4: 'pass1234' }),
+    });
+    assert(autoOtpRes.status === 200, '[Test 12] Auto-Approved Student Can Immediately Log In');
+
+    const voterToken = (await (await fetch(`${baseUrl}/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epic: studentId, otp: '123456' }),
+    })).json()).token;
+    assert(Boolean(voterToken), '[Test 13] Auto-Approved Student Receives JWT');
+
+    // 11. Admin sees ALL 3 flagged duplicate students in pending queue
+    const adminUser = (process.env.ADMIN_USERNAME || 'admin').toLowerCase().trim();
+    const adminPass = process.env.ADMIN_PASSWORD || 'Admin@1234';
+    const superToken = (await (await fetch(`${baseUrl}/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: adminUser, password: adminPass }),
+    })).json()).token;
+    assert(Boolean(superToken), '[Test 14] Admin Login');
+
+    const pendingJson = await (await fetch(`${baseUrl}/admin/voters?status=pending`, {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })).json();
+    const pendingEpics = pendingJson.data.map((v) => v.epic);
+    assert(
+      pendingEpics.includes(dupNameId) &&
+      pendingEpics.includes(dupEmailId) &&
+      pendingEpics.includes(dupWalletId) &&
+      !pendingEpics.includes(studentId) &&
+      !pendingEpics.includes(classmateId),
+      '[Test 15] Admin Pending Queue Lists ONLY Duplicate-Flagged Students'
+    );
+
+    // 12. Admin manually approves duplicate-name student -> now allowed to log in
+    const appRes = await fetch(`${baseUrl}/admin/voters/${dupNameId}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert(appRes.status === 200, '[Test 16] Admin Approves Flagged Student');
+
+    const postAppOtp = await fetch(`${baseUrl}/auth/request-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epic: dupNameId, aadhaarLast4: 'pass1234' }),
+    });
+    assert(postAppOtp.status === 200, '[Test 17] Approved Flagged Student Can Now Log In');
+
+    // 13. Admin rejects duplicate-email student with reason
+    const rejRes = await fetch(`${baseUrl}/admin/voters/${dupEmailId}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ reason: 'Duplicate college email' }),
+    });
+    assert(rejRes.status === 200, '[Test 18] Admin Rejects Duplicate-Email Student');
+
+    // 14. MetaMask ECDSA wallet verification + replay protection
+    const attacker = ethers.Wallet.createRandom();
+    const ch = (await (await fetch(`${baseUrl}/auth/challenge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ walletAddress: uniqueWallet.address, action: 'WALLET_AUTH', chainId: 31337, electionId: 1 }),
+    })).json()).challenge;
+    const badSigRes = await fetch(`${baseUrl}/auth/verify-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${voterToken}` },
+      body: JSON.stringify({ walletAddress: uniqueWallet.address, nonce: ch.nonce, signature: await attacker.signMessage(ch.message), chainId: 31337 }),
+    });
+    assert(badSigRes.status === 401, '[Test 19] Invalid MetaMask Signature Rejected');
+
+    const ch2 = (await (await fetch(`${baseUrl}/auth/challenge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ walletAddress: uniqueWallet.address, action: 'WALLET_AUTH', chainId: 31337, electionId: 1 }),
+    })).json()).challenge;
+    const validSig = await uniqueWallet.signMessage(ch2.message);
+    const goodWalletRes = await fetch(`${baseUrl}/auth/verify-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${voterToken}` },
+      body: JSON.stringify({ walletAddress: uniqueWallet.address, nonce: ch2.nonce, signature: validSig, chainId: 31337 }),
+    });
+    assert(goodWalletRes.status === 200, '[Test 20] MetaMask Wallet Verified via ECDSA');
+
+    // 15. Share link + crypto checks
+    const shareJson = await (await fetch(`${baseUrl}/elections/1/share`)).json();
+    assert(shareJson.shareUrl.includes('?election=1'), '[Test 21] Shareable Public Election Link Endpoint');
+
+    const kp = cryptoService.generateElectionKeyPair();
+    const env = cryptoService.hybridEncryptBallot({ electionId: 1, candidateId: 1 }, kp.publicKeyPem);
+    assert(
+      cryptoService.verifyBallotIntegrityHash(env, env.ballotIntegrityHash) &&
+      cryptoService.hybridDecryptBallot(env, kp.privateKeyPem).candidateId === 1,
+      '[Test 22] Hybrid AES-256-GCM + RSA-OAEP-SHA256 + SHA-256 Verified'
+    );
+
+    console.log('\n--- ALL 22 AUTO-APPROVAL & DUPLICATE-FLAG TESTS PASSED ---');
   } catch (err) {
     console.error('Test execution failed:', err);
+    process.exitCode = 1;
   } finally {
     if (server) server.close();
-    process.exit(0);
+    try { fs.unlinkSync(tmpStorePath); } catch {}
+    process.exit(process.exitCode || 0);
   }
 }
 
 runTests();
-

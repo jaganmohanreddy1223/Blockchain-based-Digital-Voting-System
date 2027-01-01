@@ -7,6 +7,18 @@ package-lock.json
 *.env
 .env.local
 
+# Election keystores & private key material (NEVER commit)
+backend/keys/
+*.pem
+*_keystore.json
+
+# Hardhat build artifacts
+backend/cache/
+backend/artifacts/
+
+# Runtime persistent database fallback (student PII)
+backend/data/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*
@@ -19,4 +31,3 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
-

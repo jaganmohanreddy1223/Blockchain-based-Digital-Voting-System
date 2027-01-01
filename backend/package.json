@@ -1,28 +1,42 @@
 {
   "name": "blockchain-voting-backend",
-  "version": "1.0.0",
-  "description": "Backend API for Blockchain-Based Digital Voting System",
+  "version": "2.0.0",
+  "description": "Backend API, Smart Contracts, and Cryptographic Services for Blockchain-Based Digital Voting System",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node test-backend.js"
+    "test": "node test-backend.js",
+    "compile": "hardhat compile",
+    "test:contracts": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "generate-keys": "node scripts/generateElectionKeys.js"
   },
   "keywords": [
     "blockchain",
     "voting",
-    "express",
-    "ethers",
-    "mongodb"
+    "solidity",
+    "hardhat",
+    "aes-256-gcm",
+    "sha-256",
+    "rsa-oaep",
+    "ethers"
   ],
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@openzeppelin/contracts": "^5.1.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "ethers": "^6.13.2",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.1"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.28.0"
   }
 }
