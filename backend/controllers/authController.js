@@ -316,7 +316,7 @@ const authController = {
         epic: cleanEpic,
         expiresInSeconds: otpDetails.expiresInSeconds,
       };
-      if (process.env.ALLOW_DEMO_OTP === 'true' || process.env.NODE_ENV !== 'production') {
+      if (OtpService.isDemoOtpEnabled()) {
         responseBody.demoOtp = otpDetails.demoOtp;
       }
       return res.status(200).json(responseBody);
