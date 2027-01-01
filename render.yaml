@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: blockchain-digital-voting-system
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: ALLOW_DEMO_OTP
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 2h
+      - key: MONGODB_URI
+        sync: false
+      - key: RPC_URL
+        sync: false
+      - key: CONTRACT_ADDRESS
+        sync: false
+      - key: RELAYER_PRIVATE_KEY
+        sync: false
+      - key: ELECTION_KEY_PASSPHRASE
+        sync: false
+      - key: ELECTION_1_KEYSTORE_JSON
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false

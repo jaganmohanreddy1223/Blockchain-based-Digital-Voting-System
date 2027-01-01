@@ -38,11 +38,18 @@ const ElectionKeyRepository = {
   },
 
   hasEncryptedKeystore: (electionId) => {
+    const envKey = process.env[`ELECTION_${electionId}_KEYSTORE_JSON`];
+    if (envKey && envKey.trim()) return true;
     const ksPath = path.join(KEYS_DIR, `election_${electionId}_keystore.json`);
     return fs.existsSync(ksPath);
   },
 
   unlockPrivateKey: (electionId, passphrase) => {
+    const envKey = process.env[`ELECTION_${electionId}_KEYSTORE_JSON`];
+    if (envKey && envKey.trim()) {
+      const keystore = JSON.parse(envKey);
+      return cryptoService.decryptPrivateKeyAtRest(keystore, passphrase);
+    }
     const ksPath = path.join(KEYS_DIR, `election_${electionId}_keystore.json`);
     if (!fs.existsSync(ksPath)) {
       throw new Error(`No protected keystore found for Election #${electionId}. Provide the election private key PEM manually in the Tally Ceremony.`);

@@ -20,18 +20,18 @@ const OtpService = {
     const salt = crypto.randomBytes(16).toString('hex');
     const otpHash = hashOtp(randomOtp, salt);
 
-    const isDev = process.env.NODE_ENV !== 'production';
+    const allowDemoOtp = process.env.ALLOW_DEMO_OTP === 'true' || process.env.NODE_ENV !== 'production';
     otpStore.set(cleanEpic, {
       otpHash,
       salt,
-      demoOtpHash: isDev ? hashOtp('123456', salt) : null,
+      demoOtpHash: allowDemoOtp ? hashOtp('123456', salt) : null,
       expiresAt: Date.now() + OTP_TTL_MS,
       attempts: 0,
     });
 
     return {
       otp: randomOtp,
-      demoOtp: isDev ? '123456' : null,
+      demoOtp: allowDemoOtp ? '123456' : null,
       expiresInSeconds: OTP_TTL_MS / 1000,
     };
   },
